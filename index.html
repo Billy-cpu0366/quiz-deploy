@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Pro Learning</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [["$", "$"], ["\\(", "\\)"]],
+                displayMath: [["$$", "$$"], ["\\[", "\\]"]]
+            },
+            svg: { fontCache: "global" }
+        };
+    </script>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+    <div id="app">
+        <main id="loginView" class="view-container active">
+            <div class="login-wrapper">
+                <div class="brand-hero">
+                    <svg class="apple-style-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    <h1>Focus.</h1>
+                    <p>请输入激活码，进入你的专属题库。</p>
+                </div>
+
+                <form id="loginForm" class="apple-form">
+                    <div class="input-group">
+                        <input type="text" id="activationCode" placeholder="激活码（示例: QC-AB12-9Z8Y）" autocomplete="off" spellcheck="false">
+                    </div>
+                    <p id="errorMsg" class="error-text"></p>
+                    <button type="submit" class="apple-btn-primary">进入</button>
+                </form>
+            </div>
+        </main>
+
+        <main id="homeView" class="view-container">
+            <header class="apple-header">
+                <h2>题库</h2>
+                <button id="logoutBtn" class="apple-btn-icon" title="退出登录">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                </button>
+            </header>
+
+            <div class="subject-grid" id="subjectGrid">
+                <div class="subject-card" data-subject-key="physics_up">
+                    <div class="card-content">
+                        <div class="icon-wrapper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 4v10l-7 4-7-4V7l7-4z"></path><path d="M9 12h6"></path><path d="M12 9v6"></path></svg></div>
+                        <h3>大学物理（上）（78题）</h3>
+                    </div>
+                    <div class="card-actions">
+                        <button class="action-btn" onclick="startQuiz('大学物理（上）', '顺序')">顺序刷题</button>
+                        <button class="action-btn secondary" onclick="startQuiz('大学物理（上）', '随机')">随机挑战</button>
+                    </div>
+                </div>
+
+                <div class="subject-card" data-subject-key="physics_down">
+                    <div class="card-content">
+                        <div class="icon-wrapper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v14H4z"></path><path d="M8 9h8"></path><path d="M8 13h5"></path></svg></div>
+                        <h3>大学物理（下）（100题）</h3>
+                    </div>
+                    <div class="card-actions">
+                        <button class="action-btn" onclick="startQuiz('大学物理（下）', '顺序')">顺序刷题</button>
+                        <button class="action-btn secondary" onclick="startQuiz('大学物理（下）', '随机')">随机挑战</button>
+                    </div>
+                </div>
+            </div>
+            <p id="noAccessHint" class="error-text hidden" style="text-align:center; margin-top: 14px;">当前激活码未开通可用题库，请联系管理员。</p>
+        </main>
+
+        <main id="quizView" class="view-container focus-mode">
+            <header class="quiz-header">
+                <button class="apple-btn-icon text-btn" onclick="exitQuiz()">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    <span>返回</span>
+                </button>
+                <div class="quiz-meta">
+                    <span id="quizSubjectDisplay" class="meta-subject">大学物理（下）</span>
+                    <span class="meta-divider">·</span>
+                    <span id="quizModeDisplay" class="meta-mode">顺序模式</span>
+                </div>
+                <div class="quiz-header-actions">
+                    <button id="quizMenuBtn" class="apple-btn-icon quiz-menu-btn" title="更多操作" aria-haspopup="menu" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <circle cx="5" cy="12" r="1.6"></circle>
+                            <circle cx="12" cy="12" r="1.6"></circle>
+                            <circle cx="19" cy="12" r="1.6"></circle>
+                        </svg>
+                    </button>
+                    <div id="quizMenuPanel" class="quiz-menu-panel hidden" role="menu" aria-label="更多操作">
+                        <button id="menuSmoothModeBtn" class="quiz-menu-item" type="button" role="menuitem">流畅模式：自动</button>
+                        <button id="menuRestartBtn" class="quiz-menu-item danger" type="button" role="menuitem">重新开始</button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="quiz-content">
+                <div class="question-canvas">
+                    <div id="questionBadge" class="q-badge">Question 1 / 1</div>
+                    <h2 id="questionTitle" class="q-title">正在加载题目...</h2>
+                    <div id="questionMediaWrap" class="question-media-wrap hidden">
+                        <button id="questionImageBtn" class="question-image-btn" type="button" title="点击查看大图">
+                            <span class="question-image-pill">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+                                    <circle cx="9" cy="9" r="1.2"></circle>
+                                    <path d="M21 15l-4.2-4.2a1.3 1.3 0 0 0-1.8 0L9 17"></path>
+                                </svg>
+                                <span>查看题图</span>
+                            </span>
+                            <img id="questionImage" class="question-image" alt="题目配图">
+                        </button>
+                    </div>
+                    <div id="optionsGroup" class="options-group"></div>
+                </div>
+
+                <div class="quiz-footer">
+                    <button id="backToHomeBtn" class="apple-btn-secondary">返回目录</button>
+                    <button id="nextQuestionBtn" class="apple-btn-primary">下一题</button>
+                </div>
+                <div id="questionNavBar" class="question-nav-bar"></div>
+            </div>
+
+            <div id="confirmResetModal" class="confirm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmResetTitle">
+                <div class="confirm-modal-card">
+                    <h3 id="confirmResetTitle">重新开始当前练习？</h3>
+                    <p>将清空当前科目的已作答记录，并从第 1 题开始。</p>
+                    <div class="confirm-modal-actions">
+                        <button id="cancelResetBtn" class="apple-btn-secondary" type="button">取消</button>
+                        <button id="confirmResetBtn" class="apple-btn-primary danger" type="button">确认重置</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="imagePreviewModal" class="image-preview-modal hidden" role="dialog" aria-modal="true" aria-label="题图预览">
+                <button id="closeImagePreviewBtn" class="image-preview-close" type="button" aria-label="关闭预览">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <img id="imagePreviewImg" class="image-preview-img" alt="题目配图大图">
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

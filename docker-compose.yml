@@ -1,0 +1,17 @@
+services:
+  quiz-app:
+    build:
+      context: .
+    container_name: quiz-app
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      ADMIN_MASTER_CODE: "${ADMIN_MASTER_CODE:?set ADMIN_MASTER_CODE in .env}"
+      ACTIVATION_CODE_PEPPER: "${ACTIVATION_CODE_PEPPER:?set ACTIVATION_CODE_PEPPER in .env}"
+    volumes:
+      - quiz_data:/app/.data
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
+
+volumes:
+  quiz_data:

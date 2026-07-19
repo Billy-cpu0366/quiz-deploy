@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>题库后台 · 激活码管理</title>
+    <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+    <div class="admin-app">
+        <div class="bg-orb bg-orb-a"></div>
+        <div class="bg-orb bg-orb-b"></div>
+
+        <main class="admin-wrap">
+            <section id="loginPanel" class="panel panel-login">
+                <div class="login-brand">
+                    <div class="brand-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                        </svg>
+                    </div>
+                    <h1>激活码控制台</h1>
+                    <p>唯一主激活码登录。登录后可生成、筛选、作废用户激活码。</p>
+                </div>
+
+                <div class="login-card">
+                    <label for="masterCodeInput">后台主激活码</label>
+                    <input type="password" id="masterCodeInput" placeholder="输入后台激活码" autocomplete="off">
+                    <button id="loginBtn" class="btn btn-primary">进入后台</button>
+                    <p id="loginMsg" class="msg"></p>
+                </div>
+            </section>
+
+            <section id="adminPanel" class="panel panel-admin hidden">
+                <header class="topbar card">
+                    <div>
+                        <p class="eyebrow">Admin Console</p>
+                        <h2>激活码管理中心</h2>
+                    </div>
+                    <div class="top-actions">
+                        <button class="btn btn-ghost" id="refreshBtn">刷新</button>
+                        <button class="btn btn-ghost" id="logoutAdminBtn">退出后台</button>
+                    </div>
+                </header>
+
+                <section class="stats">
+                    <article class="card stat">
+                        <p>可用激活码</p>
+                        <h3 id="activeCount">0</h3>
+                    </article>
+                    <article class="card stat">
+                        <p>已作废</p>
+                        <h3 id="revokedCount">0</h3>
+                    </article>
+                    <article class="card stat">
+                        <p>累计激活次数</p>
+                        <h3 id="usedCount">0</h3>
+                    </article>
+                </section>
+
+                <section class="card generator">
+                    <div class="section-head">
+                        <h3>生成激活码</h3>
+                        <p>新生成明文仅展示一次，复制后请妥善保存。</p>
+                    </div>
+
+                    <div class="form-grid">
+                        <label class="field">
+                            <span>数量</span>
+                            <input id="countInput" type="number" min="1" max="100" value="1">
+                        </label>
+                        <label class="field">
+                            <span>前缀</span>
+                            <input id="prefixInput" type="text" value="QC" maxlength="8">
+                        </label>
+                        <label class="field">
+                            <span>最大使用次数</span>
+                            <input id="maxUsesInput" type="number" min="1" max="9999" value="9999">
+                        </label>
+                        <label class="field">
+                            <span>过期时间（可选）</span>
+                            <input id="expiresAtInput" type="datetime-local">
+                        </label>
+                        <fieldset class="field field-full entitlement-fieldset">
+                            <legend>可见科目（可多选）</legend>
+                            <label class="entitlement-option">
+                                <input type="checkbox" name="entitlement" value="physics_up" checked>
+                                <span>大学物理（上）</span>
+                            </label>
+                            <label class="entitlement-option">
+                                <input type="checkbox" name="entitlement" value="physics_down" checked>
+                                <span>大学物理（下）</span>
+                            </label>
+                            <label class="entitlement-option">
+                                <input type="checkbox" name="entitlement" value="english">
+                                <span>大学英语</span>
+                            </label>
+                        </fieldset>
+                        <label class="field field-full">
+                            <span>备注（可选）</span>
+                            <input id="noteInput" type="text" maxlength="120" placeholder="例如：5月活动码">
+                        </label>
+                    </div>
+
+                    <div class="gen-actions">
+                        <button id="generateBtn" class="btn btn-primary">生成激活码</button>
+                        <p id="generateMsg" class="msg"></p>
+                    </div>
+
+                    <div id="generatedBox" class="generated hidden">
+                        <div class="generated-head">
+                            <strong>新生成激活码</strong>
+                            <button id="copyAllBtn" class="btn btn-ghost btn-sm">复制全部</button>
+                        </div>
+                        <ul id="generatedList"></ul>
+                    </div>
+                </section>
+
+                <section class="card list-card">
+                    <div class="filters">
+                        <div class="field">
+                            <span>搜索</span>
+                            <input id="searchInput" type="text" placeholder="搜索掩码或备注">
+                        </div>
+                        <div class="field">
+                            <span>状态</span>
+                            <select id="statusFilter">
+                                <option value="all">全部</option>
+                                <option value="active">可用</option>
+                                <option value="revoked">已作废</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>掩码</th>
+                                    <th>状态</th>
+                                    <th>使用</th>
+                                    <th>设备</th>
+                                    <th>过期时间</th>
+                                    <th>科目权限</th>
+                                    <th>备注</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="codeTableBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <div id="deviceDialog" class="device-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="deviceDialogTitle">
+                    <div class="device-dialog-card">
+                        <div class="device-dialog-head">
+                            <h3 id="deviceDialogTitle">绑定设备</h3>
+                            <button id="closeDeviceDialogBtn" class="btn btn-ghost btn-sm" type="button">关闭</button>
+                        </div>
+                        <div id="deviceDialogEmpty" class="device-dialog-empty">当前激活码还没有绑定设备。</div>
+                        <ul id="deviceList" class="device-list"></ul>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="./admin.js"></script>
+</body>
+</html>

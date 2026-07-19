@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大学物理全真模拟题库（含标准答案）</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax 配置 -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true
+            },
+            startup: {
+                ready: () => {
+                    MathJax.startup.defaultReady();
+                    initApp();
+                }
+            }
+        };
+    </script>
+    <!-- 引入 MathJax -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .question-img {
+            max-width: 100%;
+            max-height: 220px;
+            height: auto;
+            margin: 0;
+            border-radius: 0;
+            border: 0;
+            box-shadow: none;
+            display: block;
+            object-fit: contain;
+        }
+        .question-image-wrap {
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-start;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans h-screen flex flex-col overflow-hidden">
+
+    <!-- 顶部栏 -->
+    <header class="bg-white shadow-md p-4 z-10 shrink-0">
+        <div class="max-w-3xl mx-auto flex justify-between items-center">
+            <h1 class="text-lg font-bold text-blue-600 truncate">大学物理刷题系统</h1>
+            <div class="text-sm text-gray-500">
+                进度: <span id="progress-text">1 / --</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区域 -->
+    <main class="flex-1 overflow-y-auto p-4 relative" id="main-container">
+        <div class="max-w-3xl mx-auto pb-20">
+            <div id="question-card" class="bg-white rounded-lg shadow-lg p-6 mb-6 min-h-[300px]">
+                <div class="mb-6">
+                    <span id="question-tag" class="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full mb-2">选择题</span>
+                    <div id="question-layout" class="mt-2 flex flex-col md:flex-row md:items-start md:gap-6">
+                        <div id="question-text" class="text-lg leading-relaxed text-gray-900 flex-1">正在加载题目...</div>
+                        <div id="question-image-wrap" class="question-image-wrap mt-3 md:mt-0 md:w-56 md:shrink-0 hidden">
+                            <img id="question-image" class="question-img w-full" alt="题目配图">
+                        </div>
+                    </div>
+                </div>
+                <div id="options-container" class="space-y-3"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 结果页 -->
+    <div id="result-screen" class="hidden fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6">
+        <div class="text-center max-w-md w-full">
+            <div class="text-6xl mb-4">🎉</div>
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">练习完成！</h2>
+            <div class="bg-gray-50 rounded-xl p-6 mb-8 shadow-inner">
+                <div class="text-gray-500 mb-1">最终得分</div>
+                <div class="text-4xl font-bold text-blue-600" id="final-score">0 / 0</div>
+                <div class="text-sm text-gray-400 mt-2" id="final-percent">正确率: 0%</div>
+            </div>
+            <button onclick="restartQuiz()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold shadow-lg hover:bg-blue-700 transition transform active:scale-95">重新开始</button>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <footer class="bg-white border-t border-gray-200 shrink-0 z-20">
+        <div class="w-full overflow-x-auto whitespace-nowrap scrollbar-hide py-3 px-2 border-b border-gray-100" id="nav-scroller">
+            <div class="max-w-3xl mx-auto flex space-x-2 px-2" id="nav-bubbles"></div>
+        </div>
+        <div class="max-w-3xl mx-auto flex justify-between items-center p-3">
+            <button id="prev-btn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg disabled:opacity-50 font-medium hover:bg-gray-300 transition-colors">上一题</button>
+            <button id="finish-btn" class="hidden px-6 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors shadow-md">交卷</button>
+            <button id="next-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50 font-medium hover:bg-blue-700 transition-colors shadow-md">下一题</button>
+        </div>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. 答案配置 (核心修改)
+        // ==========================================
+        // 格式：章节名: "答案字符串" (自动去除空格)
+        const answerKeys = {
+            "电磁学（上）练习一": "CCB",
+            "电磁学（上）练习二": "DCD",
+            "电磁学（上）练习三": "BDBC",
+            "电磁学（上）练习四": "CBBB",
+            "电磁学（上）练习五": "ACBBB",
+            
+            "电磁学（下）练习一": "BD",
+            "电磁学（下）练习二": "EBCC",
+            "电磁学（下）练习三": "CB",
+            "电磁学（下）练习四": "DDB",
+            "电磁学（下）练习五": "BC",
+            "电磁学（下）练习六": "CD",
+            "电磁学（下）练习七": "DBC",
+            
+            "热学练习一": "BBDBD",
+            "热学练习二": "BBDB",
+            "热学练习三": "DCAA",
+            "热学练习四": "CBBB",
+            
+            "电磁学（上）综合测试": "BBABDCADCCCDCDDCBCCBC",
+            "电磁学（下）综合测试": "BDDDABCDBDBC",
+            "热学综合测试": "ADABDDAACCBBC"
+        };
+
+        // ==========================================
+        // 2. 题库数据
+        // ==========================================
+        const sourceData = {
+          "exercises": [
+            // --- 电磁学（上） ---
+            {
+              "exercise_title": "电磁学（上）练习一",
+              "questions": [
+                { "number": 1, "id": "xz0000A000008546", "content": "一均匀带电球面，电荷面密度为σ，球面内电场强度处处为零，球面上面元 dS 带有σ dS 的电荷，该电荷在球面内各点产生的电场强度（ ）", "options": ["（A）处处为零", "（B）不一定都为零", "（C）处处不为零", "（D）无法判定"] },
+                { "number": 2, "id": "1003", "content": "下列几个说法中哪一个是正确的？ （ ）", "options": ["（A）电场中某点场强的方向，就是将点电荷放在该点所受电场力的方向.", "（B）在以点电荷为中心的球面上，由该点电荷所产生的场强处处相同．", "（C）场强可由 E = F/q 定出，其中 q 为试验电荷，q 可正、可负，F 为试验电荷所受的电场力．", "（D）以上说法都不正确．"] },
+                { "number": 3, "id": "xz000001366000000", "content": "如图所示，在坐标（a，0）处放置一点电荷 +q，在坐标（-a，0）处放置另一点电荷 -q．P 点是 x 轴上的一点，坐标为（x，0）．当 x >> a 时，该点场强的大小为：（ ）", "image": "images/em_ex1_q3.png", "options": ["（A） q / (4πε₀x)", "（B） qa / (πε₀x³)", "（C） qa / (2πε₀x³)", "（D） q / (4πε₀x²)"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（上）练习二",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009021", "content": "点电荷 Q 被曲面 S 所包围，从无穷远处引入另一点电荷 q 至曲面外一点，如图所示，则引入前后： （ ）", "image": "images/em_ex2_q1.png", "options": ["（A）曲面 S 的电场强度通量不变，曲面上各点场强不变；", "（B）曲面 S 的电场强度通量变化，曲面上各点场强不变；", "（C）曲面 S 的电场强度通量变化，曲面上各点场强变化；", "（D）曲面 S 的电场强度通量不变，曲面上各点场强变化。"] },
+                { "number": 2, "id": "xz1000A000009242", "content": "半径为 R 的均匀带电球面，若其电荷面密度为σ，则在球外距离球面 R 处的电场强度大小为： （ ）", "options": ["（A） σ / ε₀", "（B） σ / (2ε₀)", "（C） σ / (4ε₀)", "（D） σ / (8ε₀)"] },
+                { "number": 3, "id": "xz1000A000009024", "content": "有一边长为 a 的正方形平面，在其中垂线上距中心 O 点 a/2 处，有一电荷为 q 的正点电荷，如图所示，则通过该平面的电场强度通量为（ ）", "image": "images/em_ex2_q3.png", "options": ["（A） q / (3ε₀)", "（B） q / (4πε₀)", "（C） q / (3πε₀)", "（D） q / (6ε₀)"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（上）练习三",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009048", "content": "如图所示，两个同心的均匀带电球面，内球面半径为 R₁、带电荷 Q₁，外球面半径为 R₂、带有电荷 Q₂。设无穷远处为电势零点，则在内球面之内、距离球心为 r 处的 P 点的电势 U 为： （ ）", "image": "images/em_ex3_q1.png", "options": ["（A） (Q₁ + Q₂) / (4πε₀r)", "（B） Q₁/(4πε₀R₁) + Q₂/(4πε₀R₂)", "（C） 0", "（D） Q₁/(4πε₀R₁)"] },
+                { "number": 2, "id": "xz1000A000009656", "content": "设有 n=125 个分散得很开的球状小水滴，具有相同半径并带相同电荷。若将这 n 个小水滴聚集成一个球状的大水滴，此大水滴的电势与小水滴的电势的比值为 a=（ ）。（设电荷分布在水滴表面上，水滴聚集时总电荷无损失。）", "options": ["（A）4.0", "（B）9.0", "（C）16", "（D）25"] },
+                { "number": 3, "id": "xz1000A000009251", "content": "如图所示，半径为 R 的均匀带电球面，总电荷为 Q，设无穷远处的电势为零，则球内距离球心为 r 的 P 点处的电场强度的大小和电势为：（ ）", "image": "images/em_ex3_q3.png", "options": ["（A）$E=0,\\ U=\\frac{Q}{4\\pi\\varepsilon_0 r}$", "（B）$E=0,\\ U=\\frac{Q}{4\\pi\\varepsilon_0 R}$", "（C）$E=\\frac{Q}{4\\pi\\varepsilon_0 r^2},\\ U=\\frac{Q}{4\\pi\\varepsilon_0 r}$", "（D）$E=\\frac{Q}{4\\pi\\varepsilon_0 r^2},\\ U=\\frac{Q}{4\\pi\\varepsilon_0 R}$"] },
+                { "number": 4, "id": "xz1000A000009530", "content": "如图所示，边长为 a 的等边三角形的三个顶点上，分别放置着三个正的点电荷 q、2q、3q。若将另一正点电荷 Q 从无穷远处移到三角形的中心 O 处，外力所作的功为： （ ）", "image": "images/em_ex3_q4.png", "options": ["（A） √3qQ / (2πε₀a)", "（B） √3qQ / (πε₀a)", "（C） 3√3qQ / (2πε₀a)", "（D） 2√3qQ / (πε₀a)"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（上）练习四",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009084", "content": "有一接地的金属球，用一弹簧吊起，金属球原来不带电。若在它的下方放置一电荷为 q 的点电荷，如图所示，则（ ）", "image": "images/em_ex4_q1.png", "options": ["（A）只有当 q＞0 时，金属球才下移；", "（B）只有当 q＜0 时，金属球才下移；", "（C）无论 q 是正是负金属球都下移；", "（D）无论 q 是正是负金属球都不动。"] },
+                { "number": 2, "id": "xz1000A000009086", "content": "三块互相平行的导体板，相互之间的距离 d₁ 和 d₂ 比板面积线度小得多，外面二板用导线连接。中间板上带电，设左右两面上电荷面密度分别为 σ₁ 和 σ₂，如图所示。则比值 σ₁/σ₂ 为（ ）", "image": "images/em_ex4_q2.png", "options": ["（A） d₁ / d₂", "（B） d₂ / d₁", "（C） 1", "（D） d₁² / d₂²"] },
+                { "number": 3, "id": "xz1000A000009087", "content": "在一个孤立的导体球壳内，若在偏离球中心处放一个点电荷，则在球壳内、外表面上将出现感应电荷，其分布将是： （ ）", "options": ["（A）内表面均匀，外表面也均匀；", "（B）内表面不均匀，外表面均匀；", "（C）内表面均匀，外表面不均匀；", "（D）内表面不均匀，外表面也不均匀。"] },
+                { "number": 4, "id": "xz1000A000009089", "content": "两个同心薄金属球壳，半径分别为 R₁ 和 R₂（R₂＞R₁），若分别带上电荷 q₁ 和 q₂，则两者的电势分别为 U₁ 和 U₂（选无穷远处为电势零点）。现用导线将两球壳相连接，则它们的电势为 （ ）", "options": ["（A）U₁", "（B）U₂", "（C）U₁ + U₂", "（D）(1/2)(U₁ + U₂)"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（上）练习五",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009113", "content": "金属球 A 与同心球壳 B 组成电容器，球 A 上带电荷 q，壳 B 上带电荷 Q，测得球与壳间电势差为 U_AB，可知该电容器的电容值为 （ ）", "image": "images/em_ex5_q1.png", "options": ["（A） q / U_AB", "（B） Q / U_AB", "（C） (q+Q) / U_AB", "（D） (q+Q)/(2U_AB)"] },
+                { "number": 2, "id": "xz1000A000009114", "content": "如果在空气平行板电容器的两极板间平行地插入一块与极板面积相同的金属板，则由于金属板的插入及其相对极板所放位置的不同，对电容器电容的影响为： （ ）", "options": ["（A）使电容减小，但与金属板相对极板的位置无关；", "（B）使电容减小，且与金属板相对极板的位置有关；", "（C）使电容增大，但与金属板相对极板的位置无关；", "（D）使电容增大，且与金属板相对极板的位置有关。"] },
+                { "number": 3, "id": "xz1000A000009115", "content": "一平行板电容器充电后仍与电源连接，若用绝缘手柄将电容器两极板间距离拉大，则极板上的电荷 Q、电场强度的大小 E 和电场能量 W 将发生如下变化 （ ）", "options": ["（A）Q 增大，E 增大，W 增大；", "（B）Q 减小，E 减小，W 减小；", "（C）Q 增大，E 减小，W 增大；", "（D）Q 增大，E 增大，W 减小。"] },
+                { "number": 4, "id": "xz1000A000009116", "content": "真空中有“孤立的”均匀带电球体和一均匀带电球面，如果它们的半径和所带的电荷都相等。则它们的静电能之间的关系是 （ ）", "options": ["（A）球体的静电能等于球面的静电能；", "（B）球体的静电能大于球面的静电能；", "（C）球体的静电能小于球面的静电能；", "（D）球体内的静电能大于球面内的静电能，球体外的静电能小于球面外的静电能。"] },
+                { "number": 5, "id": "xz1000A000009117", "content": "如图所示，一球形导体，带有电荷 q，置于一任意形状的空腔导体中。当用导线将两者连接后，则与未连接前相比系统静电场能量将（ ）", "image": "images/em_ex5_q5.png", "options": ["（A）增大；", "（B）减小；", "（C）不变；", "（D）如何变化无法确定。"] }
+              ]
+            },
+            // --- 电磁学（下） ---
+            {
+              "exercise_title": "电磁学（下）练习一",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009439", "content": "图中，六根无限长导线互相绝缘，通过电流均为 I，区域Ⅰ、Ⅱ、Ⅲ、Ⅳ均为相等的正方形，哪一个区域指向纸内的磁通量最大？", "image": "images/em_down_ex1_q1.png", "options": ["（A）Ⅰ区域", "（B）Ⅱ区域", "（C）Ⅲ区域", "（D）Ⅳ区域", "（E）最大不止一个"] },
+                { "number": 2, "id": "xz1000A000009130", "content": "在磁感强度为 $\\vec{B}$ 的均匀磁场中作一半径为 r 的半球面 S，S 边线所在平面的法线方向单位矢量 $\\vec{n}$ 与 $\\vec{B}$ 的夹角为 $\\alpha$，则通过半球面 S 的磁通量（取弯面向外为正）为", "image": "images/em_down_ex1_q2.png", "options": ["（A） $\\pi r^2 B$", "（B） $2\\pi r^2 B$", "（C） $-\\pi r^2 B \\sin\\alpha$", "（D） $-\\pi r^2 B \\cos\\alpha$"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习二",
+              "questions": [
+                { "number": 1, "id": "xz0000A000009291", "content": "如图所示，电流从 a 点分两路通过对称的圆环形分路，汇合于 b 点。若 ca、bd 都沿环的径向，则在环形分路的环心处的磁感强度", "image": "images/em_down_ex2_q1.png", "options": ["（A）方向垂直环形分路所在平面且指向纸内", "（B）方向垂直环形分路所在平面且指向纸外", "（C）方向在环形分路所在平面，且指向 b", "（D）方向在环形分路所在平面内，且指向 a", "（E）为零"] },
+                { "number": 2, "id": "xz1000A000009010", "content": "一个电流元 $I\\vec{dl}$ 位于直角坐标系原点，电流沿 z 轴方向，点 P（x，y，z）的磁感强度沿 x 轴的分量是：", "options": ["（A）$0$", "（B）$-\\frac{\\mu_0}{4\\pi} \\frac{Iydl}{(x^2+y^2+z^2)^{3/2}}$", "（C）$-\\frac{\\mu_0}{4\\pi} \\frac{Ixdl}{(x^2+y^2+z^2)^{3/2}}$", "（D）$-\\frac{\\mu_0}{4\\pi} \\frac{Iydl}{x^2+y^2+z^2}$"] },
+                { "number": 3, "id": "xz1000A000009292", "content": "如图所示，有两根载有相同电流的无限长直导线，分别通过 x1=1、x2=3 的点，且平行于 y 轴，则磁感强度 B 等于零的地方是", "image": "images/em_down_ex2_q3.png", "options": ["（A）在 x＞2 的区域", "（B）在 x＜1 的区域", "（C）在 x=2 的直线上", "（D）不在 Oxy 平面上"] },
+                { "number": 4, "id": "xz000002014000000", "content": "有一个圆形回路 1 及一个正方形回路 2，圆直径和正方形的边长相等，二者中通有大小相等的电流，它们在各自中心产生的磁感应强度的大小之比 $B_1 / B_2$ 为", "options": ["（A）0.90", "（B）1.00", "（C）1.11", "（D）1.22"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习三",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009016", "content": "取一闭合积分回路 L，使三根载流导线穿过它所围成的面。现改变三根导线之间的相互间隔，但不越出积分回路，则", "options": ["（A）回路 L 内的 $\\sum I$ 改变，L 上各点的 $\\vec{B}$ 改变", "（B）回路 L 内的 $\\sum I$ 改变，L 上各点的 $\\vec{B}$ 不变", "（C）回路 L 内的 $\\sum I$ 不变，L 上各点的 $\\vec{B}$ 改变", "（D）回路 L 内的 $\\sum I$ 不变，L 上各点的 $\\vec{B}$ 不变"] },
+                { "number": 2, "id": "xz1000A000009017", "content": "一载有电流 I 的细导线分别均匀密绕在半径为 R 和 r 的长直圆筒上形成两个螺线管，两螺线管单位长度上的匝数相等。设 R=2r，则两螺线管中的磁感强度大小 $B_R$ 和 $B_r$ 应满足：", "options": ["（A） $B_R=2B_r$", "（B） $B_R=B_r$", "（C） $2B_R=B_r$", "（D） $B_R=4B_r$"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习四",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009314", "content": "两个同心圆线圈，大圆半径为 R，通有电流 I1；小圆半径为 r，通有电流 I2，方向如图。若 r<<R（大线圈在小线圈处产生的磁场近似为均匀磁场），当它们处在同一平面内时小线圈所受磁力矩的大小为", "image": "images/em_down_ex4_q1.png", "options": ["（A） $\\frac{\\mu_0 \\pi I_1 I_2 r^2}{2R}$", "（B） $\\frac{\\mu_0 I_1 I_2 r^2}{2R}$", "（C） $\\frac{\\mu_0 \\pi I_1 I_2 R^2}{2r}$", "（D） 0"] },
+                { "number": 2, "id": "xz1000A000009025", "content": "若一平面载流线圈在磁场中既不受力，也不受力矩作用，这说明：", "options": ["（A）该磁场一定不均匀，且线圈的磁矩方向一定与磁场方向垂直", "（B）该磁场一定不均匀，且线圈的磁矩方向一定与磁场方向平行", "（C）该磁场一定均匀，且线圈的磁矩方向一定与磁场方向垂直", "（D）该磁场一定均匀，且线圈的磁矩方向一定与磁场方向平行"] },
+                { "number": 3, "id": "xz1000A000009318", "content": "有一矩形线圈 AOCD，通以如图示方向的电流 I，将它置于均匀磁场 $\\vec{B}$ 中，$\\vec{B}$ 的方向与 x 轴正方向一致，线圈平面与 x 轴之间的夹角为 $\\alpha$，$\\alpha < 90^\\circ$。若 AO 边在 y 轴上，且线圈可绕 y 轴自由转动，则线圈将", "image": "images/em_down_ex4_q3.png", "options": ["（A）转动使 $\\alpha$ 角减小", "（B）转动使 $\\alpha$ 角增大", "（C）不会发生转动", "（D）如何转动尚不能判定"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习五",
+              "questions": [
+                { "number": 1, "id": "xz1000A000008490", "content": "一导体圆线圈在均匀磁场中运动，能使其中产生感应电流的一种情况", "options": ["（A）线圈绕自身直径轴转动，轴与磁场方向平行", "（B）线圈绕自身直径轴转动，轴与磁场方向垂直", "（C）线圈平面垂直于磁场并沿垂直磁场方向平移", "（D）线圈平面平行于磁场并沿垂直磁场方向平移"] },
+                { "number": 2, "id": "xz0000A000009143", "content": "圆铜盘水平放置在均匀磁场中，$\\vec{B}$ 的方向垂直盘面向上。当铜盘绕通过中心垂直于盘面的轴沿图示方向转动时，", "image": "images/em_down_ex5_q2.png", "options": ["（A）铜盘上有感应电流产生，沿着铜盘转动的相反方向流动", "（B）铜盘上有感应电流产生，沿着铜盘转动的方向流动", "（C）铜盘上有感应电动势产生，铜盘边缘处电势最高", "（D）铜盘上有感应电动势产生，铜盘中心处电势最高"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习六",
+              "questions": [
+                { "number": 1, "id": "xz1000A000008498", "content": "已知一螺绕环的自感系数为 L。若将该螺绕环锯成两个半环式的螺线管，则两个半环螺线管的自感系数 （ ）", "options": ["（A） 都等于 L/2", "（B） 都大于 L/2", "（C） 都小于 L/2", "（D） 有一个大于 L/2，另一个小于 L/2"] },
+                { "number": 2, "id": "xz0000A000009125", "content": "在一个塑料圆筒上紧密地绕有两个完全相同的线圈 aa' 和 bb'，当线圈 aa' 和 bb' 如图 (1) 绕制时其互感系数为 M₁，如图 (2) 绕制时其互感系数为 M₂，M₁ 与 M₂ 的关系是 （ ）", "image": "images/em_down_ex6_q2.png", "options": ["（A） M₁=M₂≠0", "（B） M₁=M₂=0", "（C） M₁≠M₂, M₂=0", "（D） M₁≠M₂, M₂≠0"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）练习七",
+              "questions": [
+                { "number": 1, "id": "xz0000A000008499", "content": "用线圈的自感系数 L 来表示载流线圈磁场能量的公式 $W_m = \\frac{1}{2} L I^2$ （ ）", "options": ["（A） 只适用于无限长密绕螺线管", "（B） 只适用于单匝圆线圈", "（C） 只适用于一个匝数很多，且密绕的螺绕环", "（D） 适用于自感系数 L 一定的任意线圈"] },
+                { "number": 2, "id": "xz0000A000009045", "content": "磁介质有三种，用相对磁导率 $\\mu_r$ 表征它们各自的特性时， （ ）", "options": ["（A） 顺磁质 $\\mu_r > 1$，抗磁质 $\\mu_r = 1$，铁磁质 $\\mu_r \\gg 1$", "（B） 顺磁质 $\\mu_r > 1$，抗磁质 $\\mu_r < 1$，铁磁质 $\\mu_r \\gg 1$", "（C） 顺磁质 $\\mu_r > 0$，抗磁质 $\\mu_r < 0$，铁磁质 $\\mu_r \\gg 1$", "（D） 顺磁质 $\\mu_r < 0$，抗磁质 $\\mu_r < 1$，铁磁质 $\\mu_r > 0$"] },
+                { "number": 3, "id": "xz0000A000009095", "content": "附图中，M、P、O 为由软磁材料制成的棒，三者在同一平面内，当 K 闭合后 （ ）", "image": "images/em_down_ex7_q3.png", "options": ["（A） M 的左端出现 N 极", "（B） O 的右端出现 N 极", "（C） P 的左端出现 N 极", "（D） P 的右端出现 N 极"] }
+              ]
+            },
+            // --- 热学 ---
+            {
+              "exercise_title": "热学练习一",
+              "questions": [
+                { "number": 1, "id": "xz1000A000008557", "content": "若理想气体的体积为 V，压强为 p，温度为 T，一个分子的质量为 m，k 为玻尔兹曼常量，R 为普适气体常量，则该理想气体的分子数为：（ ）", "options": ["（A）pV/m", "（B）pV/（kT）", "（C）pV/（RT）", "（D）pV/（mT）"] },
+                { "number": 2, "id": "xz1000A000009305", "content": "一定量某理想气体按 pV²=恒量的规律膨胀，则膨胀后理想气体的温度（ ）", "options": ["（A）将升高；", "（B）将降低；", "（C）不变；", "（D）升高还是降低，不能确定。"] },
+                { "number": 3, "id": "xz1000A000008622", "content": "在一密闭容器中，储有 A、B、C 三种理想气体，处于平衡状态。A 种气体的分子数密度为 n₁，它产生的压强为 p₁，B 种气体的分子数密度为 2n₁，C 种气体的分子数密度为 3n₁，则混合气体的压强 p 为 （ ）", "options": ["（A）3p₁", "（B）4p₁", "（C）5p₁", "（D）6p₁"] },
+                { "number": 4, "id": "xz1000A000000000", "content": "一定量氢气（视为刚性分子的理想气体），若温度每升高 1K，其内能增加 20.8J，则该氢气的质量为 （ ）", "options": ["（A）1.0×10⁻³ kg", "（B）2.0×10⁻³ kg", "（C）3.0×10⁻³ kg", "（D）4.0×10⁻³ kg"] },
+                { "number": 5, "id": "xz1000A000000001", "content": "1mol 的单原子分子理想气体，在 1atm 的恒定压强下，从0°C 加热到100°C ，则气体的内能改变了 （ ）", "options": ["（A）0.25×10³ J", "（B）0.5×10³ J", "（C）1.0×10³ J", "（D）1.25×10³ J"] }
+              ]
+            },
+            {
+              "exercise_title": "热学练习二",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009041", "content": "两个相同的容器，一个盛氢气，一个盛氦气（均视为刚性分子理想气体），开始时它们的压强和温度都相等，现将 6J 热量传给氦气，使之升高到一定温度。若使氢气也升高同样温度，则应向氢气传递热（ ）", "options": ["（A）12J", "（B）10J", "（C）6J", "（D）5J"] },
+                { "number": 2, "id": "xz1000A000008637", "content": "如图所示，一定量的理想气体，沿着图中直线从状态 a（压强 p₁=4atm，体积 V₁=2L）变到状态 b（压强 p₂=2atm，体积 V₂=4L），则在此过程中：（ ）", "image": "images/thermal_ex2_q2.png", "options": ["（A）气体对外作正功，向外界放出热量；", "（B）气体对外作正功，从外界吸热；", "（C）气体对外作负功，向外界放出热量；", "（D）气体对外作正功，内能减少。"] },
+                { "number": 3, "id": "xz1000A000008561", "content": "一物质系统从外界吸收一定的热量，则（ ）", "options": ["（A）系统的内能一定增加；", "（B）系统的内能一定减少；", "（C）系统的内能一定保持不变；", "（D）系统的内能可能增加，也可能减少或保持不变。"] },
+                { "number": 4, "id": "xz1000A000000002", "content": "如图所示，一绝热密闭的容器，用隔板分成相等的两部分，左边盛有一定量的理想气体，压强为 p₀，右边为真空．今将隔板抽去，气体自由膨胀，当气体达到平衡时，气体的压强是", "image": "images/thermal_ex2_q4.png", "options": ["（A）p₀", "（B）p₀ / 2", "（C）2p₀", "（D）p₀ / 4"] }
+              ]
+            },
+            {
+              "exercise_title": "热学练习三",
+              "questions": [
+                { "number": 1, "id": "xz1000A000008448", "content": "对于理想气体系统来说，在下列过程中，哪个过程系统所吸收的热量、内能的增量和对外作的功三者均为负值？ （ ）", "options": ["（A）等体降压过程；", "（B）等温膨胀过程；", "（C）绝热膨胀过程；", "（D）等压压缩过程。"] },
+                { "number": 2, "id": "xz1000A000008656", "content": "氦气、氮气、水蒸汽（均视为刚性分子理想气体），它们的摩尔数相同，初始状态相同，若使它们在体积不变情况下吸收相等的热量，则( )", "options": ["（A）它们的温度升高相同，压强增加相同；", "（B）它们的温度升高相同，压强增加不相同；", "（C）它们的温度升高不相同，压强增加不相同；", "（D）它们的温度升高不相同，压强增加相同。"] },
+                { "number": 3, "id": "xz1000A000008661", "content": "经过三个准静态过程：（1）绝热膨胀到体积为 2V，（2）等体变化使温度恢复为 T，（3）等温压缩到原来体积 V，则此整个循环过程中( )", "options": ["（A）气体向外界放热", "（B）气体对外界作正功", "（C）气体内能增加", "（D）气体内能减少"] },
+                { "number": 4, "id": "xz1000A000000003", "content": "一定量的理想气体，分别经历如图（1） 所示的 abc 过程，（图中虚线 ac 为等温线），和图（2）所示的 def 过程（图中虚线 df 为绝热线）．判断这两种过程是吸热还是放热．", "image": "images/thermal_ex3_q4.png", "options": ["（A） abc 过程吸热，def 过程放热．", "（B） abc 过程放热，def 过程吸热．", "（C） abc 过程和 def 过程都吸热．", "（D） abc 过程和 def 过程都放热．"] }
+              ]
+            },
+            {
+              "exercise_title": "热学练习四",
+              "questions": [
+                { "number": 1, "id": "xz1000A000008562", "content": "设高温热源的热力学温度是低温热源的热力学温度的 $n$ 倍，则理想气体在一次卡诺循环中，传给低温热源的热量是从高温热源吸取热量的( )", "options": ["（A）$n$ 倍", "（B）$n-1$ 倍", "（C）$\\frac{1}{n}$ 倍", "（D）$\\frac{n+1}{n}$ 倍"] },
+                { "number": 2, "id": "xz1000A000008645", "content": "用下列两种方法（1）使高温热源的温度 T₁ 升高∆T ；（2）使低温热源的温度 T₂ 降低同样的值 ∆T ，分别可使卡诺循环的效率升高 ∆η₁ 和 ∆η₂ ，两者相比（ ）", "options": ["（A）∆η₁ ＞ ∆η₂", "（B）∆η₁ ＜ ∆η₂", "（C）∆η₁ = ∆η₂", "（D）无法确定哪个大。"] },
+                { "number": 3, "id": "xz1000A000008646", "content": "某理想气体分别进行了如图所示的两个卡诺循环：Ⅰ（abcda）和Ⅱ（a'b'c'd'a'），且两个循环曲线所围面积相等。设循环Ⅰ的效率为η ，每次循环在高温热源处吸的热量为 Q，循环Ⅱ的效率为η'，每次循环在高温热源处吸的热量为 Q'，则（ ）", "image": "images/thermal_ex4_q3.png", "options": ["（A）η ＜η'，Q＜Q'", "（B）η ＜η'，Q＞Q'", "（C）η ＞η'，Q＜Q'", "（D）η ＞η'，Q＞Q'"] },
+                { "number": 4, "id": "xz1000A000000004", "content": "理想气体卡诺循环过程的两条绝热线下的面积大小（图中阴影部分）分别为 S₁ 和 S₂，则二者的大小关系是：", "image": "images/thermal_ex4_q4.png", "options": ["（A） S₁ > S₂", "（B） S₁ = S₂", "（C） S₁ < S₂", "（D） 无法确定"] }
+              ]
+            },
+            // --- 综合测试 ---
+            {
+              "exercise_title": "电磁学（上）综合测试",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009237", "content": "关于电场强度定义式 $\\vec{E} = \\vec{F} / q_0$，下列说法中哪个是正确的？ （ ）", "options": ["（A） 场强 E 的大小与试探电荷 $q_0$ 的大小成反比", "（B） 对场中某点，试探电荷受力 F 与 $q_0$ 的比值不因 $q_0$ 而变", "（C） 试探电荷受力 F 的方向就是场强 E 的方向", "（D） 若场中某点不放试探电荷 $q_0$，则 F = 0，从而 E = 0"] },
+                { "number": 2, "id": "xz1000A000008989", "content": "一电偶极子放在均匀电场中，当电偶极矩的方向与场强方向不一致时，其所受的合力 F 和合力矩 M 为： （ ）", "options": ["（A） F = 0， M = 0", "（B） F = 0， M ≠ 0", "（C） F ≠ 0， M = 0", "（D） F ≠ 0， M ≠ 0"] },
+                { "number": 3, "id": "xz1000A000009240", "content": "高斯定理 $\\oint_S \\vec{E} \\cdot d\\vec{S} = \\frac{1}{\\varepsilon_0} \\int_V \\rho dV$ （ ）", "options": ["（A） 适用于任何静电场", "（B） 只适用于真空中的静电场", "（C） 只适用于具有球对称性、轴对称性和平面对称性的静电场", "（D） 只适用于虽然不具有（C）中所述的对称性、但可以找到合适的高斯面的静电场"] },
+                { "number": 4, "id": "xz1000A000009241", "content": "图示为一具有球对称性分布的静电场的 E~r 关系曲线。请指出该静电场是由下列哪种带电体产生的。（ ）", "image": "images/em_up_comprehensive_q4.png", "options": ["（A） 半径为 R 的均匀带电球面", "（B） 半径为 R 的均匀带电球体", "（C） 半径为 R 的、电荷体密度为 ρ=Ar（A 为常数）的非均匀带电球体", "（D） 半径为 R 的、电荷体密度为 ρ=A/r（A 为常数）的非均匀带电球体"] },
+                { "number": 5, "id": "xz1000A000009243", "content": "两个同心均匀带电球面，半径分别为 $R_a$ 和 $R_b$（$R_a < R_b$），所带电荷分别为 $Q_a$ 和 $Q_b$。设某点与球心相距 r，当 $R_a < r < R_b$ 时，该点的电场强度的大小为： （ ）", "options": ["（A） $\\frac{1}{4\\pi\\varepsilon_0} \\frac{Q_a + Q_b}{r^2}$", "（B） $\\frac{1}{4\\pi\\varepsilon_0} \\frac{Q_a - Q_b}{r^2}$", "（C） $\\frac{1}{4\\pi\\varepsilon_0} (\\frac{Q_a}{r^2} + \\frac{Q_b}{R_b^2})$", "（D） $\\frac{1}{4\\pi\\varepsilon_0} \\frac{Q_a}{r^2}$"] },
+                { "number": 6, "id": "xz1000A000009244", "content": "已知一高斯面所包围的体积内电荷代数和 $\\sum q = 0$，则可肯定： （ ）", "options": ["（A） 高斯面上各点场强均为零", "（B） 穿过高斯面上每一面元的电场强度通量均为零", "（C） 穿过整个高斯面的电场强度通量为零", "（D） 以上说法都不对"] },
+                { "number": 7, "id": "xz1000A000009245", "content": "如图所示，两个同心的均匀带电球面，内球面半径为 R₁、带有电荷 Q₁，外球面半径为 R₂、带有电荷 Q₂，则在外球面外面、距离球心为 r 处的 P 点的场强大小 E 为： （ ）", "image": "images/em_up_comprehensive_q7.png", "options": ["（A） $\\frac{Q_1 + Q_2}{4\\pi\\varepsilon_0 r^2}$", "（B） $\\frac{Q_1}{4\\pi\\varepsilon_0 (r-R_1)^2} + \\frac{Q_2}{4\\pi\\varepsilon_0 (r-R_2)^2}$", "（C） $\\frac{Q_1 + Q_2}{4\\pi\\varepsilon_0 (R_2-R_1)^2}$", "（D） $\\frac{Q_2}{4\\pi\\varepsilon_0 r^2}$"] },
+                { "number": 8, "id": "xz1000A000009246", "content": "一电场强度为 E 的均匀电场，E 的方向与沿 x 轴正向，如图所示。则通过图中一半径为 R 的半球面的电场强度通量为 （ ）", "image": "images/em_up_comprehensive_q8.png", "options": ["（A） $\\pi R^2 E$", "（B） $\\pi R^2 E / 2$", "（C） $2\\pi R^2 E$", "（D） 0"] },
+                { "number": 9, "id": "xz1000A000009247", "content": "图中所示为一球对称性静电场的 E~r 曲线，请指出该电场是由下列哪一种带电体产生的（E 表示电场强度的大小，r 表示离对称中心的距离）。 （ ）", "image": "images/em_up_comprehensive_q9.png", "options": ["（A） 均匀带电球面", "（B） 均匀带电球体", "（C） 点电荷", "（D） 不均匀带电球面"] },
+                { "number": 10, "id": "xz1000A000009248", "content": "如图所示，边长为 l 的正方形，在其四个顶点上各放有等量的点电荷。若正方形中心 O 处的场强值和电势值都等于零，则： （ ）", "image": "images/em_up_comprehensive_q10.png", "options": ["（A） 顶点 a、b、c、d 处都是正电荷", "（B） 顶点 a、b 处是正电荷，c、d 处是负电荷", "（C） 顶点 a、c 处是正电荷，b、d 处是负电荷", "（D） 顶点 a、b、c、d 处都是负电荷"] },
+                { "number": 11, "id": "xz1000A000009249", "content": "一半径为 R 的均匀带电球面，带有电荷 Q。若规定该球面上的电势值为零，则无限远处的电势将等于 （ ）", "options": ["（A） $\\frac{Q}{4\\pi\\varepsilon_0 R}$", "（B） 0", "（C） $-\\frac{Q}{4\\pi\\varepsilon_0 R}$", "（D） ∞"] },
+                { "number": 12, "id": "xz1000A000009250", "content": "真空中有一点电荷 Q，在与它相距为 r 的 a 点处有一试验电荷 q。现使试验电荷 q 从 a 点沿半圆弧轨道运动到 b 点，如图所示。则电场力对 q 作功为 （ ）", "image": "images/em_up_comprehensive_q12.png", "options": ["（A） $\\frac{Qq}{4\\pi\\varepsilon_0 r^2} \\cdot \\frac{\\pi r^2}{2}$", "（B） $\\frac{Qq}{4\\pi\\varepsilon_0 r^2} \\cdot 2r$", "（C） $\\frac{Qq}{4\\pi\\varepsilon_0 r^2} \\cdot \\pi r$", "（D） 0"] },
+                { "number": 13, "id": "xz1000A000009051", "content": "已知某电场的电场线分布情况如图所示。现观察到一负电荷从 M 点移到 N 点。 有人根据这个图作出下列几点结论，其中哪点是正确的？ （ ）", "image": "images/em_up_comprehensive_q13.png", "options": ["（A） 电场强度 $E_M < E_N$", "（B） 电势 $U_M < U_N$", "（C） 电势能 $W_M < W_N$", "（D） 电场力的功 A > 0"] },
+                { "number": 14, "id": "xz1000A000009252", "content": "图中实线为某电场中的电场线，虚线表示等势（位）面，由图可看出： （ ）", "image": "images/em_up_comprehensive_q14.png", "options": ["（A） $E_A > E_B > E_C, U_A > U_B > U_C$", "（B） $E_A < E_B < E_C, U_A < U_B < U_C$", "（C） $E_A > E_B > E_C, U_A < U_B < U_C$", "（D） $E_A < E_B < E_C, U_A > U_B > U_C$"] },
+                { "number": 15, "id": "xz1000A000009253", "content": "当一个带电导体达到静电平衡时： （ ）", "options": ["（A） 表面上电荷密度较大处电势较高", "（B） 表面曲率较大处电势较高", "（C） 导体内部的电势比导体表面的电势高", "（D） 导体内任一点与其表面上任一点的电势差等于零"] },
+                { "number": 16, "id": "xz1000A000009254", "content": "两个半径相同的金属球，一为空心，一为实心，把两者各自孤立时的电容值加以比较，则 （ ）", "options": ["（A） 空心球电容值大", "（B） 实心球电容值大", "（C） 两球电容值相等", "（D） 大小关系无法确定"] },
+                { "number": 17, "id": "xz1000A000009255", "content": "在一不带电荷的导体球壳的球心处放一点电荷，并测量球壳内外的场强分布。如果将此点电荷从球心移到球壳内其它位置，重新测量球壳内外的场强分布，则将发现： （ ）", "options": ["（A） 球壳内、外场强分布均无变化", "（B） 球壳内场强分布改变，球壳外不变", "（C） 球壳外场强分布改变，球壳内不变", "（D） 球壳内、外场强分布均改变"] },
+                { "number": 18, "id": "xz1000A000009256", "content": "在一个原来不带电的外表面为球形的空腔导体 A 内，放一带有电荷为+Q 的带电导体 B，如图所示。则比较空腔导体 A 的电势 $U_A$ 和导体 B 的电势 $U_B$ 时，可得以下结论： （ ）", "image": "images/em_up_comprehensive_q18.png", "options": ["（A） $U_A = U_B$", "（B） $U_A > U_B$", "（C） $U_A < U_B$", "（D） 因空腔形状不是球形，两者无法比较"] },
+                { "number": 19, "id": "xz1000A000009257", "content": "将一空气平行板电容器接到电源上充电到一定电压后，在保持与电源连接的情况下，把一块与极板面积相同的各向同性均匀电介质板平行地插入两极板之间，如图所示。 介质板的插入及其所处位置的不同，对电容器储存电能的影响为： （ ）", "image": "images/em_up_comprehensive_q19.png", "options": ["（A） 储能减少，但与介质板相对极板的位置无关", "（B） 储能减少，且与介质板相对极板的位置有关", "（C） 储能增加，但与介质板相对极板的位置无关", "（D） 储能增加，且与介质板相对极板的位置有关"] },
+                { "number": 20, "id": "xz1000A000009258", "content": "C₁ 和 C₂ 两空气电容器串联起来接上电源充电。然后将电源断开，再把一电介质板插入 C₁ 中，如图所示。则（ ）", "image": "images/em_up_comprehensive_q20.png", "options": ["（A） C₁ 上电势差减小，C₂ 上电势差增大", "（B） C₁ 上电势差减小，C₂ 上电势差不变", "（C） C₁ 上电势差增大，C₂ 上电势差减小", "（D） C₁ 上电势差增大，C₂ 上电势差不变"] },
+                { "number": 21, "id": "xz1000A000009259", "content": "将一空气平行板电容器接到电源上充电到一定电压后，在保持与电源连接的情况下，再将一块与极板面积相同的金属板平行地插入两极板之间，如图所示。金属板的插入及其所处位置的不同，对电容器储存电能的影响为： （ ）", "image": "images/em_up_comprehensive_q21.png", "options": ["（A） 储能减少，但与金属板相对极板的位置无关", "（B） 储能减少，且与金属板相对极板的位置有关", "（C） 储能增加，但与金属板相对极板的位置无关", "（D） 储能增加，且与金属板相对极板的位置有关"] }
+              ]
+            },
+            {
+              "exercise_title": "电磁学（下）综合测试",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009131", "content": "磁场由沿空心长圆筒形导体的均匀分布的电流产生，圆筒半径为 R，x 坐标轴垂直圆筒轴线，原点在中心轴线上。图（a）~（e）哪一条曲线表示 B-x 的关系？ （ ）", "image": "images/em_down_comprehensive_q1.png", "options": ["（A） 图（a）", "（B） 图（b）", "（C） 图（c）", "（D） 图（d）", "（E） 图（e）"] },
+                { "number": 2, "id": "xz1000A000009294", "content": "通有电流 I 的无限长直导线有如图三种形状，则 P，Q，O 各点磁感强度的大小 $B_P, B_Q, B_O$ 间的关系为： （ ）", "image": "images/em_down_comprehensive_q2.png", "options": ["（A） $B_P > B_Q > B_O$", "（B） $B_Q > B_P > B_O$", "（C） $B_Q > B_O > B_P$", "（D） $B_O > B_Q > B_P$"] },
+                { "number": 3, "id": "xz1000A000009262", "content": "四条皆垂直于纸面的载流细长直导线，每条中的电流皆为 I。这四条导线被纸面截得的断面，如图所示，它们组成了边长为 2a 的正方形的四个角顶，每条导线中的电流流向亦如图所示。则在图中正方形中心点 O 的磁感强度的大小为 （ ）", "image": "images/em_down_comprehensive_q3.png", "options": ["（A） $B = \\frac{2\\mu_0 I}{\\pi a}$", "（B） $B = \\frac{\\sqrt{2}\\mu_0 I}{2\\pi a}$", "（C） $B = \\frac{\\mu_0 I}{\\pi a}$", "（D） $B = 0$"] },
+                { "number": 4, "id": "xz0000A000009133", "content": "把轻的导线圈用线挂在磁铁 N 极附近，磁铁的轴线穿过线圈中心，且与线圈在同一平面内，如图所示。当线圈内通以如图所示方向的电流时，线圈将 （ ）", "image": "images/em_down_comprehensive_q4.png", "options": ["（A） 不动", "（B） 不发生转动，只靠近磁铁", "（C） 不发生转动，只离开磁铁", "（D） 发生转动，同时靠近磁铁", "（E） 发生转动，同时离开磁铁"] },
+                { "number": 5, "id": "xz1000A000009316", "content": "如图，匀强磁场中有一矩形通电线圈，它的平面与磁场平行，在磁场作用下，线圈发生转动，其方向是 （ ）", "image": "images/em_down_comprehensive_q5.png", "options": ["（A） ab 边转入纸内，cd 边转出纸外", "（B） ab 边转出纸外，cd 边转入纸内", "（C） ad 边转入纸内，bc 边转出纸外", "（D） ad 边转出纸外，bc 边转入纸内"] },
+                { "number": 6, "id": "xz0000A000009137", "content": "两根载流直导线相互正交放置，如图所示。I₁ 沿 y 轴的正方向，I₂ 沿 z 轴负方向。若载流 I₁ 的导线不能动，载流 I₂ 的导线可以自由运动，则载流 I₂ 的导线开始运动的趋势是 （ ）", "image": "images/em_down_comprehensive_q6.png", "options": ["（A） 沿 x 方向平动", "（B） 绕 x 轴转动", "（C） 绕 y 轴转动", "（D） 无法判断"] },
+                { "number": 7, "id": "xz0000A000009138", "content": "如图，无限长直载流导线与正三角形载流线圈在同一平面内，若长直导线固定不动，则载流三角形线圈将 （ ）", "image": "images/em_down_comprehensive_q7.png", "options": ["（A） 不动", "（B） 转动", "（C） 向着长直导线平移", "（D） 离开长直导线平移"] },
+                { "number": 8, "id": "xz1000A000008491", "content": "将形状完全相同的铜环和木环静止放置，并使通过两环面的磁通量随时间的变化率相等，则 （ ）", "options": ["（A） 铜环中有感应电动势，木环中无感应电动势", "（B） 铜环中感应电动势大，木环中感应电动势小", "（C） 铜环中感应电动势小，木环中感应电动势大", "（D） 两环中感应电动势相等"] },
+                { "number": 9, "id": "xz0000A000009140", "content": "在无限长的载流直导线附近放置一矩形闭合线圈，开始时线圈与导线在同一平面内，且线圈中两条边与导线平行，当线圈以相同的速率作如图所示的三种不同方向的平动时，线圈中的感应电流 （ ）", "image": "images/em_down_comprehensive_q9.png", "options": ["（A） 以情况Ⅰ中为最大", "（B） 以情况Ⅱ中为最大", "（C） 以情况Ⅲ中为最大", "（D） 在情况Ⅰ和Ⅱ中相同"] },
+                { "number": 10, "id": "xz0000A000009145", "content": "如图所示，M、N 为水平面内两根平行金属导轨，ab 与 cd 为垂直于导轨并可在其上自由滑动的两根直裸导线。外磁场垂直水平面向上。当外力使 ab 向右平移时，cd （ ）", "image": "images/em_down_comprehensive_q10.png", "options": ["（A） 不动", "（B） 转动", "（C） 向左移动", "（D） 向右移动"] },
+                { "number": 11, "id": "xz1000A000009147", "content": "有两个线圈，线圈 1 对线圈 2 的互感系数为 M₂₁，而线圈 2 对线圈 1 的互感系数为 M₁₂。若它们分别流过 i₁ 和 i₂ 的变化电流且 $\\left| \\frac{di_1}{dt} \\right| > \\left| \\frac{di_2}{dt} \\right|$，并设由 i₂ 变化在线圈 1 中产生的互感电动势为 $\\varepsilon_{12}$，由 i₁ 变化在线圈 2 中产生的互感电动势为 $\\varepsilon_{21}$，判断下述哪个论断正确。 （ ）", "options": ["（A） $M_{12}=M_{21}, \\varepsilon_{21}=\\varepsilon_{12}$", "（B） $M_{12}=M_{21}, \\varepsilon_{21} > \\varepsilon_{12}$", "（C） $M_{12}=M_{21}, \\varepsilon_{21} < \\varepsilon_{12}$", "（D） $M_{12} \\ne M_{21}, \\varepsilon_{21} \\ne \\varepsilon_{12}$"] },
+                { "number": 12, "id": "xz0000A000009148", "content": "两个相距不太远的平面圆线圈，怎样可使其互感系数近似为零？设其中一线圈的轴线恰通过另一线圈的圆心 （ ）", "options": ["（A） 两线圈的轴线互相平行放置", "（B） 两线圈并联", "（C） 两线圈的轴线互相垂直放置", "（D） 两线圈串联"] }
+              ]
+            },
+            {
+              "exercise_title": "热学综合测试",
+              "questions": [
+                { "number": 1, "id": "xz1000A000009160", "content": "在 p—V 图中，由两条绝热线和三条等温线构成三个理想卡诺循环，三个等温线的温度之比为 T₁:T₂:T₃=4:2:1。设循环 1，2，3 分别在温度 T₁ 和 T₂，T₂ 和 T₃ 以及 T₁ 和 T₃ 之间进行，则它们作逆循环时的致冷系数的关系是（ ）", "options": ["（A） W₁:W₂:W₃=3:3:1", "（B） W₁:W₂:W₃=1:2:4", "（C） W₁:W₂:W₃=4:2:1", "（D） W₁:W₂:W₃=1:1:3"] },
+                { "number": 2, "id": "xz1000A000009156", "content": "对于室温下的双原子分子理想气体，在等压膨胀的情况下，系统对外所作的功与从外界吸收的热量之比 W/Q 等于（ ）", "options": ["（A） 2/3", "（B） 1/2", "（C） 2/5", "（D） 2/7"] },
+                { "number": 3, "id": "xz1000A000008659", "content": "一定量的理想气体，起始温度为 T，体积为 V₀，后经历绝热过程，体积变为 2V₀，再经过等压过程，温度回升到起始温度，最后再经过等温过程，回到起始状态，则在此循环过程中（ ）", "options": ["（A） 气体从外界净吸的热量为负值", "（B） 气体对外界净作的功为正值", "（C） 气体从外界净吸的热量为正值", "（D） 气体内能减少"] },
+                { "number": 4, "id": "xz1000A000008657", "content": "在温度分别为 327℃和 27℃的高温热源和低温热源之间工作的热机，理论上的最大效率为（ ）", "options": ["（A） 25%", "（B） 50%", "（C） 75%", "（D） 91.74%"] },
+                { "number": 5, "id": "xz1000A000008604", "content": "一定量的理想气体，开始时处于压强，体积，温度分别为 p₁、V₁、T₁ 的平衡态，后来变到压强，体积，温度分别为 p₂、V₂、T₂ 的终态。若已知 V₂＞V₁ 且 T₂=T₁，则以下各种说法中正确的是（ ）", "options": ["（A） 不论经历的是什么过程，气体对外净作的功一定为正值", "（B） 不论经历的是什么过程，气体从外界净吸的热一定为正值", "（C） 若气体从始态变以终态经历的是等温过程，则气体吸收的热量最少", "（D） 如果不给定气体所经历的是什么过程，则气体在过程中对外净作功和从外界净吸热的正负皆无法判断"] },
+                { "number": 6, "id": "xz1000A000008551", "content": "质量一定的理想气体，从相同状态出发，分别经历等温过程、等压过程和绝热过程，使其体积增加一倍，那么气体温度的改变（绝对值）在（ ）", "options": ["（A） 绝热过程中最大，等压过程中最小", "（B） 绝热过程中最大，等温过程中最小", "（C） 等压过程中最大，绝热过程中最小", "（D） 等压过程中最大，等温过程中最小"] },
+                { "number": 7, "id": "xz1000A000009159", "content": "如图所示，一定量理想气体从体积 V₁，膨胀到体积 V₂ 分别经历的过程是： A→B 等压过程， A→C 等温过程； A→D 绝热过程，其中吸热量最多的过程（ ）", "image": "images/thermal_comprehensive_q7.png", "options": ["（A） 是 A→B", "（B） 是 A→C", "（C） 是 A→D", "（D） 既是 A→B 也是 A→C，两过程吸热一样多"] },
+                { "number": 8, "id": "xz1000A000009154", "content": "一定量理想气体经历的循环过程用 V—T 曲线表示如图。在此循环过程中，气体从外界吸热的过程是（ ）", "image": "images/thermal_comprehensive_q8.png", "options": ["（A） A→B", "（B） B→C", "（C） C→A", "（D） B→C 和 B→C"] },
+                { "number": 9, "id": "xz1000A000008639", "content": "如图所示，当气缸中的活塞迅速向外移动从而使气体膨胀时，气体所经历的过程（ ）", "image": "images/thermal_comprehensive_q9.png", "options": ["（A） 是准静态过程，它能用 p—V 图上的一条曲线表示", "（B） 不是准静态过程，但它能用 p—V 图上的一条曲线表示", "（C） 不是准静态过程，它不能用 p—V 图上的一条曲线表示", "（D） 是准静态过程，但它不能用 p—V 图上的一条曲线表示"] },
+                { "number": 10, "id": "xz1000A000008658", "content": "图（a）、（b）、（c）各表示联接在一起的两个循环过程，其中（c）图是两个半径相等的圆构成的两个循环过程，图（a）和（b）则为半径不等的两个圆。那么：（ ）", "image": "images/thermal_comprehensive_q10.png", "options": ["（A） 图（a）总净功为负，图（b）总净功为正，图（c）总净功为零", "（B） 图（a）总净功为负，图（b）总净功为负，图（c）总净功为正", "（C） 图（a）总净功为负，图（b）总净功为负，图（c）总净功为零", "（D） 图（a）总净功为正，图（b）总净功为正，图（c）总净功为负"] },
+                { "number": 11, "id": "xz1000A000008559", "content": "两个完全相同的气缸内盛有同种气体，设其初始状态相同，今使它们分别作绝热压缩至相同的体积，其中气缸 1 内的压缩过程是非准静态过程，而气缸 2 内的压缩过程则是准静态过程，比较这两种情况的温度变化：（ ）", "options": ["（A） 气缸 1 和 2 内气体的温度变化相同", "（B） 气缸 1 内的气体较气缸 2 内的气体的温度变化大", "（C） 气缸 1 内的气体较气缸 2 内的气体的温度变化小", "（D） 气缸 1 和 2 内的气体的温度无变化"] },
+                { "number": 12, "id": "xz00000000000000", "content": "用下列两种方法 （1） 使高温热源的温度 T₁ 升高 ΔT； （2） 使低温热源的温度 T₂ 降低同样的值 ΔT， 分别可使卡诺循环的效率升高 Δη₁ 和 Δη₂，两者相比，（ ）", "options": ["（A） Δη₁ > Δη₂", "（B） Δη₁ < Δη₂", "（C） Δη₁ = Δη₂", "（D） 无法确定哪个大"] },
+                { "number": 13, "id": "xz1000A000008587", "content": "一定质量的理想气体完成一循环过程，此过程在 V—T 图", "image": "images/thermal_comprehensive_q13.png", "options": ["（A） 在 1→2，3→1 过程吸热；在 2→3 过程放热", "（B） 在 2→3 过程吸热；在 1→2，3→1 过程放热", "（C） 在 1→2 过程吸热；在 2→3，3→1 过程放热", "（D） 在 2→3，3→1 过程吸热；在 1→2 过程放热"] }
+              ]
+            }
+          ]
+        };
+
+        // ==========================================
+        // 3. 核心逻辑
+        // ==========================================
+        let appState = {
+            questions: [],
+            currentIndex: 0,
+            answers: {},
+            isFinished: false
+        };
+
+        const imageBasePath = "images/";
+
+        function getMode(title) {
+            if (title.includes("电磁学")) return "em";
+            if (title.includes("热学")) return "thermal";
+            return "other";
+        }
+
+        function getVectorPolicy(question) {
+            const policy = { E: true, F: true, M: true };
+            if (question.title.includes("电磁学（下）综合测试")) {
+                policy.M = false;
+            }
+            if (question.title.includes("电磁学（上）练习五") && question.number === 3) {
+                policy.E = false;
+            }
+            if (question.title.includes("电磁学（下）练习七") && question.number === 3) {
+                policy.M = false;
+            }
+            if (question.title.includes("电磁学（上）综合测试") && (question.number === 4 || question.number === 9)) {
+                policy.E = false;
+            }
+            return policy;
+        }
+
+        function normalizeFormula(expr, mode, vectorPolicy) {
+            let s = expr.trim();
+
+            const subMap = {
+                "\u2080": "0", "\u2081": "1", "\u2082": "2", "\u2083": "3", "\u2084": "4",
+                "\u2085": "5", "\u2086": "6", "\u2087": "7", "\u2088": "8", "\u2089": "9"
+            };
+            s = s.replace(/[\u2080-\u2089]/g, (m) => `_${subMap[m]}`);
+            s = s.replace(/\u00b9/g, "^1").replace(/\u00b2/g, "^2").replace(/\u00b3/g, "^3");
+
+            s = s.replace(/ε\?/g, "\\varepsilon_0")
+                .replace(/ε₀/g, "\\varepsilon_0")
+                .replace(/ε0/g, "\\varepsilon_0")
+                .replace(/ε/g, "\\varepsilon")
+                .replace(/π/g, "\\pi")
+                .replace(/σ/g, "\\sigma")
+                .replace(/ρ/g, "\\rho")
+                .replace(/μ/g, "\\mu");
+
+            s = s.replace(/√\s*([A-Za-z0-9]+)/g, "\\sqrt{$1}");
+            s = s.replace(/√\s*\\(([^)]+)\\)/g, "\\sqrt{$1}");
+
+            s = s.replace(/([A-Za-z])([0-9])/g, "$1_$2");
+            s = s.replace(/\(([^()+\-]+)\)/g, "$1");
+
+            if (mode === "em" && vectorPolicy) {
+                if (vectorPolicy.E) {
+                    s = s.replace(/(?<![A-Za-z])E(?![A-Za-z0-9_])/g, "\\vec{E}");
+                }
+                if (vectorPolicy.F) {
+                    s = s.replace(/(?<![A-Za-z])F(?![A-Za-z0-9_])/g, "\\vec{F}");
+                }
+                if (vectorPolicy.M) {
+                    s = s.replace(/(?<![A-Za-z])M(?![A-Za-z0-9_])/g, "\\vec{M}");
+                }
+            }
+
+            if (mode === "em" && s.includes("/") && !s.includes("\\frac")) {
+                const parts = s.split("/");
+                if (parts.length === 2) {
+                    s = `\\frac{${parts[0].trim()}}{${parts[1].trim()}}`;
+                }
+            } else if (mode === "thermal") {
+                s = s.replace(/\s*\/\s*/g, "/");
+            }
+
+            return s;
+        }
+
+        function normalizeInlineText(text, mode, vectorPolicy) {
+            if (!text) return text;
+
+            const parts = text.split(/(\$[^$]*\$)/);
+            return parts.map((part) => {
+                if (part.startsWith("$") && part.endsWith("$")) return part;
+
+                let s = part;
+                if (mode === "em" && vectorPolicy) {
+                    if (vectorPolicy.E) {
+                        s = s.replace(/(?<![A-Za-z])E(?![A-Za-z0-9_])/g, "$\\vec{E}$");
+                    }
+                    if (vectorPolicy.F) {
+                        s = s.replace(/(?<![A-Za-z])F(?![A-Za-z0-9_])/g, "$\\vec{F}$");
+                    }
+                    if (vectorPolicy.M) {
+                        s = s.replace(/(?<![A-Za-z])M(?![A-Za-z0-9_])/g, "$\\vec{M}$");
+                    }
+                }
+
+                s = s.replace(/ε\?/g, "$\\varepsilon_0$")
+                    .replace(/ε₀/g, "$\\varepsilon_0$")
+                    .replace(/ε0/g, "$\\varepsilon_0$")
+                    .replace(/π/g, "$\\pi$");
+
+                s = s.replace(/([A-Za-z0-9πσερμ√_^]+(?:\s*[*/=]\s*[A-Za-z0-9πσερμ√_^()]+)+)/g, (m) => {
+                    const latex = normalizeFormula(m, mode, vectorPolicy);
+                    return `$${latex}$`;
+                });
+
+                return s;
+            }).join("");
+        }
+
+        function formatOptionText(opt, mode, vectorPolicy) {
+            if (!opt) return "";
+            if (opt.includes("$")) return opt;
+
+            const hasCjk = /[\u4e00-\u9fff]/.test(opt);
+            if (!hasCjk) {
+                const latex = normalizeFormula(opt, mode, vectorPolicy);
+                return `$${latex}$`;
+            }
+
+            return normalizeInlineText(opt, mode, vectorPolicy);
+        }
+
+        function shuffleArray(list) {
+            for (let i = list.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [list[i], list[j]] = [list[j], list[i]];
+            }
+        }
+
+        function initApp() {
+            const flatQuestions = [];
+            
+            sourceData.exercises.forEach(ex => {
+                // 获取当前章节的答案字符串（去除空格）
+                const answerString = (answerKeys[ex.exercise_title] || "").replace(/\s+/g, "");
+                const folderName = ex.exercise_title.replace(/[（）()]/g, "").replace(/\s+/g, "");
+                
+                ex.questions.forEach((q, q_idx) => {
+                    // 解析正确答案索引 (A=0, B=1...)
+                    let correctIndex = -1;
+                    if (q_idx < answerString.length) {
+                        const charCode = answerString.toUpperCase().charCodeAt(q_idx);
+                        if (charCode >= 65 && charCode <= 69) { // A-E
+                            correctIndex = charCode - 65;
+                        }
+                    }
+
+                    const fileName = q.number ? `${folderName}-第${q.number}题.png` : null;
+                    const imagePath = fileName ? `${imageBasePath}${encodeURIComponent(fileName)}` : null;
+                    const optionBag = q.options.map((opt, idx) => ({ opt, idx }));
+                    shuffleArray(optionBag);
+                    const shuffledOptions = optionBag.map(item => item.opt);
+                    const shuffledCorrectIndex = correctIndex !== -1
+                        ? optionBag.findIndex(item => item.idx === correctIndex)
+                        : -1;
+
+                    flatQuestions.push({
+                        title: ex.exercise_title,
+                        number: q.number,
+                        id: q.id,
+                        content: q.content,
+                        options: shuffledOptions,
+                        image: imagePath,
+                        type: 'multipleChoice',
+                        correctIndex: shuffledCorrectIndex,
+                        correctAnswerText: shuffledCorrectIndex !== -1 ? shuffledOptions[shuffledCorrectIndex] : "未知",
+                        userAnswer: null
+                    });
+                });
+            });
+
+            shuffleArray(flatQuestions);
+            appState.questions = flatQuestions;
+            renderUI();
+            renderNavBubbles();
+        }
+
+        function renderUI() {
+            if (appState.isFinished) return;
+
+            const currentQ = appState.questions[appState.currentIndex];
+            document.getElementById('progress-text').innerText = `${appState.currentIndex + 1} / ${appState.questions.length}`;
+            const mode = getMode(currentQ.title);
+            const vectorPolicy = getVectorPolicy(currentQ);
+            
+            // 题干
+            document.getElementById('question-text').innerHTML = `
+                <div>${normalizeInlineText(currentQ.content, mode, vectorPolicy)}</div>
+            `;
+
+            const imageWrap = document.getElementById('question-image-wrap');
+            const imageEl = document.getElementById('question-image');
+            if (currentQ.image) {
+                imageEl.src = currentQ.image;
+                imageEl.onerror = () => imageWrap.classList.add('hidden');
+                imageWrap.classList.remove('hidden');
+            } else {
+                imageEl.removeAttribute('src');
+                imageEl.onerror = null;
+                imageWrap.classList.add('hidden');
+            }
+            
+            // 选项
+            const optsContainer = document.getElementById('options-container');
+            optsContainer.innerHTML = '';
+            
+            currentQ.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left p-4 rounded-lg border-2 transition-all duration-200 flex items-start group`;
+                const cleanOpt = opt.replace(/^\s*[（(][A-Ea-e][）)]\s*/, '');
+                const optionLabel = `（${String.fromCharCode(65 + idx)}）`;
+                
+                const isSelected = appState.answers[appState.currentIndex] === idx;
+                const isAnswered = appState.answers[appState.currentIndex] !== undefined;
+                const isCorrect = idx === currentQ.correctIndex;
+                
+                if (!isAnswered) {
+                    btn.className += ` border-gray-200 hover:border-blue-400 hover:bg-blue-50`;
+                    btn.onclick = () => handleAnswer(idx);
+                } else {
+                    btn.disabled = true;
+                    if (isSelected && isCorrect) {
+                        btn.className += ` bg-green-100 border-green-500 text-green-800`;
+                    } else if (isSelected && !isCorrect) {
+                        btn.className += ` bg-red-100 border-red-500 text-red-800`;
+                    } else if (isCorrect) {
+                        btn.className += ` bg-green-50 border-green-300 text-green-700`;
+                    } else {
+                        btn.className += ` border-gray-100 text-gray-400 opacity-60`;
+                    }
+                }
+
+                btn.innerHTML = `
+                    <span class="font-semibold mr-2">${optionLabel}</span>
+                    <span class="pt-0.5">${formatOptionText(cleanOpt, mode, vectorPolicy)}</span>
+                `;
+                optsContainer.appendChild(btn);
+            });
+
+            // 按钮状态
+            document.getElementById('prev-btn').disabled = appState.currentIndex === 0;
+            const nextBtn = document.getElementById('next-btn');
+            const finishBtn = document.getElementById('finish-btn');
+            
+            if (appState.currentIndex === appState.questions.length - 1) {
+                nextBtn.classList.add('hidden');
+                finishBtn.classList.remove('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+                finishBtn.classList.add('hidden');
+                nextBtn.disabled = false;
+            }
+
+            renderNavBubbles();
+            if (window.MathJax) {
+                window.MathJax.typesetPromise([document.getElementById('main-container')]);
+            }
+        }
+
+        function renderNavBubbles() {
+            const container = document.getElementById('nav-bubbles');
+            container.innerHTML = '';
+            
+            appState.questions.forEach((q, idx) => {
+                const bubble = document.createElement('div');
+                const userAnswer = appState.answers[idx];
+                const isCurrent = idx === appState.currentIndex;
+                
+                let bgClass = 'bg-gray-100 text-gray-400 border-gray-200';
+                
+                if (userAnswer !== undefined) {
+                    if (userAnswer === q.correctIndex) bgClass = 'bg-green-500 text-white border-green-600';
+                    else bgClass = 'bg-red-500 text-white border-red-600';
+                }
+                
+                if (isCurrent) {
+                    bgClass += ' ring-2 ring-offset-1 ring-blue-500 border-blue-500';
+                }
+
+                bubble.className = `w-8 h-8 flex items-center justify-center rounded-full text-xs font-bold border cursor-pointer shrink-0 transition-all ${bgClass}`;
+                bubble.innerText = idx + 1;
+                bubble.onclick = () => jumpToQuestion(idx);
+                container.appendChild(bubble);
+            });
+            
+            const currentBubble = container.children[appState.currentIndex];
+            if (currentBubble) {
+                currentBubble.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+        }
+
+        function handleAnswer(idx) {
+            appState.answers[appState.currentIndex] = idx;
+            renderUI();
+        }
+
+        function jumpToQuestion(idx) {
+            appState.currentIndex = idx;
+            renderUI();
+        }
+
+        document.getElementById('prev-btn').addEventListener('click', () => {
+            if (appState.currentIndex > 0) {
+                appState.currentIndex--;
+                renderUI();
+            }
+        });
+
+        document.getElementById('next-btn').addEventListener('click', () => {
+            if (appState.currentIndex < appState.questions.length - 1) {
+                appState.currentIndex++;
+                renderUI();
+            }
+        });
+
+        document.getElementById('finish-btn').addEventListener('click', showResults);
+
+        function showResults() {
+            appState.isFinished = true;
+            let correctCount = 0;
+            appState.questions.forEach((q, idx) => {
+                if (appState.answers[idx] === q.correctIndex) correctCount++;
+            });
+            
+            const total = appState.questions.length;
+            const percent = Math.round((correctCount / total) * 100);
+            
+            document.getElementById('final-score').innerText = `${correctCount} / ${total}`;
+            document.getElementById('final-percent').innerText = `正确率: ${percent}%`;
+            document.getElementById('result-screen').classList.remove('hidden');
+        }
+
+        function restartQuiz() {
+            appState.answers = {};
+            appState.currentIndex = 0;
+            appState.isFinished = false;
+            document.getElementById('result-screen').classList.add('hidden');
+            renderUI();
+        }
+    </script>
+</body>
+</html>
